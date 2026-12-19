@@ -1,0 +1,7 @@
+build/
+run/
+__pycache__/
+*.pyc
+.venv/
+data/recording_*.jsonl
+.env
