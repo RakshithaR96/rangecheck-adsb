@@ -8,7 +8,7 @@
 
 | Phase | Name | Main output | Estimate (part-time) |
 |---|---|---|---|
-| 0 | Foundation | Repo, plan, README, architecture | 2-3 days |
+| 0 (done) | Foundation | Repo, plan, README, architecture | 2-3 days |
 | 1 | Core detection | Java ground station + replay + attacks + scoring (CLI) | 2-3 weeks |
 | 2 | Dashboard | Web map with live alerts and scenario buttons | 1-2 weeks |
 | 3 | Production-ready | Docker, CI, AWS with OpenTofu + Ansible, monitoring, outage tests | 3-4 weeks |
