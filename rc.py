@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """rc - the RangeCheck command-line console.
 
-  python rc.py build                        compile the Java ground station
-  python rc.py station                      run the ground station (keep this terminal open)
+  python rc.py build                        compile Black Picket (the Java detector)
+  python rc.py picket                       run Black Picket (keep this terminal open)
   python rc.py sample                       create data/sample_yyz.jsonl (synthetic, for development)
   python rc.py record --minutes 60          record real ADS-B around Toronto Pearson from OpenSky
   python rc.py replay jump --speed 10       replay a recording with an attack scenario
@@ -34,12 +34,12 @@ import sample    # noqa: E402
 JAR = ROOT / "build" / "rangecheck.jar"
 RUN = ROOT / "run"
 DEFAULT_RECORDING = ROOT / "data" / "sample_yyz.jsonl"
-STATION_URL = os.environ.get("RC_STATION_URL", "http://127.0.0.1:8090")
+PICKET_URL = os.environ.get("RC_PICKET_URL", "http://127.0.0.1:8090")
 
 
 def station_position() -> tuple[float, float, float]:
     """Ask the running station where its DME is, so replay and station always agree."""
-    with urllib.request.urlopen(f"{STATION_URL}/summary", timeout=3) as r:
+    with urllib.request.urlopen(f"{PICKET_URL}/summary", timeout=3) as r:
         st = json.loads(r.read())["station"]
     return st["lat"], st["lon"], st["alt_m"], st["coverage_m"]
 
@@ -57,7 +57,7 @@ def cmd_build(_=None) -> None:
     print(f"built {JAR.relative_to(ROOT)}")
 
 
-def cmd_station(_=None) -> None:
+def cmd_picket(_=None) -> None:
     cmd_build()
     RUN.mkdir(exist_ok=True)
     env = dict(os.environ, RC_ALERT_LOG=str(RUN / "alerts.jsonl"))
@@ -85,7 +85,7 @@ def _replay(scenario: str, recording: Path, speed: float, quiet: bool = False, s
     try:
         lat, lon, alt, cov = station_position()
     except Exception:
-        sys.exit(f"Ground station not reachable at {STATION_URL}. Start it with 'python rc.py station'.")
+        sys.exit(f"Black Picket not reachable at {PICKET_URL}. Start it with 'python rc.py picket'.")
 
     def progress(p):
         if not quiet and not p.get("done"):
@@ -93,7 +93,7 @@ def _replay(scenario: str, recording: Path, speed: float, quiet: bool = False, s
 
     if not quiet:
         print(f"Scenario '{scenario}': {replay.SCENARIOS[scenario]}")
-    return replay.run(STATION_URL, str(recording), scenario, (lat, lon, alt), speed=speed,
+    return replay.run(PICKET_URL, str(recording), scenario, (lat, lon, alt), speed=speed,
                       coverage_m=cov, run_dir=str(RUN), progress=progress, seed=seed)
 
 
@@ -136,7 +136,7 @@ def main() -> None:
                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build").set_defaults(fn=cmd_build)
-    sub.add_parser("station").set_defaults(fn=cmd_station)
+    sub.add_parser("picket").set_defaults(fn=cmd_picket)
 
     s = sub.add_parser("sample")
     s.add_argument("--minutes", type=float, default=30)

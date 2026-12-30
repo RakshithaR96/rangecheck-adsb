@@ -1,4 +1,4 @@
-"""Score the detector: compare the station's alerts with what was actually injected.
+"""Score the detector: compare Black Picket's alerts with what was actually injected.
 
 For each attack:  CAUGHT (with time-to-detect) or MISSED.
 Any other warning is a FALSE ALARM.
