@@ -2,7 +2,7 @@
 
 Detecting ADS-B spoofing by cross-checking each aircraft's claimed position against an independent DME-style range measurement.
 
-> Status: **Phase 0, foundation.** See [docs/PLAN.md](docs/PLAN.md) for the phase-by-phase plan.
+> Status: **Phase 1, core detection.** See [docs/PLAN.md](docs/PLAN.md) for the phase-by-phase plan.
 
 ## The problem
 
@@ -10,13 +10,9 @@ Aircraft broadcast their position over ADS-B with no encryption and no authentic
 
 ## The idea
 
-A DME ground station measures how far an aircraft really is, by timing a radio reply. An attacker can fake a broadcast, but faking a timed reply to an independent station is much harder. RangeCheck compares the two:
+A DME ground station measures how far an aircraft really is, by timing a radio reply. An attacker can fake a broadcast, but faking a timed reply to an independent station is much harder. RangeCheck compares the two.
 
-- **Ghost aircraft:** broadcasting, but nothing answers the range interrogation.
-- **Position jump:** the claimed position disagrees with the measured range, or moves impossibly fast.
-- **Slow drift along the range circle:** invisible to one station; caught in Phase 4 with more stations and ML.
-
-## Architecture (Phase 1-2)
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -30,18 +26,80 @@ flowchart LR
     end
     GS --> AL[(Alert log)]
     AL --> SC[Scoring report<br/>Python]
-    GS --> DB[Web dashboard<br/>FastAPI + Leaflet]
 ```
 
-Phase 3 packages this with Docker and deploys it to AWS with OpenTofu and Ansible. Phase 4 adds more DME stations and an ML detector. See the [plan](docs/PLAN.md).
+For every time step the replay sends two streams, as the real world would: what each aircraft **claims** (which an attacker can change) and what the station **measures** (always from the aircraft's true position, plus 150 m of noise, with 2% of replies lost). A ghost has no real transmitter, so it gets no measurement at all.
 
-## Planned stack
+## How detection works
 
-Java (core ground station) · Python (recorder, replay, scoring, dashboard backend) · FastAPI + Leaflet · Docker · GitHub Actions · PostgreSQL/PostGIS · Prometheus + Grafana · AWS · OpenTofu · Ansible · scikit-learn
+The Java ground station keeps one track per aircraft and runs three checks:
+
+| Check | Question | Flags | Threshold |
+|---|---|---|---|
+| Kinematics | Did it move faster than any airliner can? | `KINEMATIC_JUMP` | 400 m/s between reports |
+| Range reply | Does anything answer our interrogations? | `NO_RANGE_REPLY` (ghost) | no reply for 20 s and 5 claims in a row |
+| Range match | Does the measured slant range fit the claimed position? | `RANGE_MISMATCH` | median of last 3 residuals above 1 km |
+
+An aircraft is `VERIFIED` once three measurements in a row agree with its claims, and goes back to `VERIFIED` (with a `RECOVERED` alert) when a spoof stops. Detection runs on recording time, not wall-clock time, so a 10x replay gives the same results as a 1x replay.
+
+## Results
+
+30 minutes of synthetic traffic around Toronto Pearson (97 aircraft, about 35 at a time), 10 random seeds per scenario. Each seed changes which aircraft is attacked, where ghosts appear and the DME noise.
+
+| Scenario | What is injected | Caught | False alarms | Median time to detect |
+|---|---|---|---|---|
+| normal | nothing | - | 0 | - |
+| ghost | 2 fake aircraft | 20/20 | 0 | 20 s |
+| jump | real aircraft shifted 15 km | 10/10 | 0 | 0 s |
+| drift | real aircraft slid 15 km along its range circle, slowly | **0/10** | 0 | - |
+| mixed | 1 ghost + 1 jump | 20/20 | 0 | 20 s |
+
+The same holds with irregular 10-second reports (closer to real OpenSky data): all ghosts and jumps caught, zero false alarms, jumps detected in a median of 5 s.
+
+**The drift attack is missed on purpose.** It keeps the aircraft's distance from the station exactly right and moves slowly enough to look physically possible, so one DME cannot see it. Phase 4 adds a second station, which can.
+
+## Quick start
+
+Needs JDK 17+ and Python 3.9+. No other dependencies to run.
+
+```bash
+python rc.py sample            # create data/sample_yyz.jsonl (synthetic, deterministic)
+python rc.py station           # terminal 1: build and run the Java ground station
+python rc.py replay mixed      # terminal 2: replay at 10x with one ghost and one jump, then score it
+python rc.py demo --seeds 10   # every scenario over 10 seeds (takes about a minute)
+```
+
+Use `python3` on Linux/macOS if `python` isn't Python 3. Scenarios: `normal`, `ghost`, `jump`, `drift`, `mixed`.
+
+### Real data
+
+```bash
+python rc.py record --minutes 60      # record real traffic around Toronto Pearson from OpenSky
+python rc.py replay mixed --recording data/recording_yyz.jsonl
+```
+
+Anonymous OpenSky access works with lower limits. For more, create an API client in your OpenSky account and set `OPENSKY_CLIENT_ID` and `OPENSKY_CLIENT_SECRET`. The recorder has not yet been run against the live API, so treat it as untested until the first real recording.
+
+## Tests
+
+```bash
+cd station && mvn test           # JUnit 5: geometry, message parsing, all three checks, the drift limitation
+python -m pytest tests           # pytest: geometry, attack planning, report scoring
+```
+
+## Project layout
+
+```
+station/       Java ground station (Maven project; rc.py builds it with plain javac)
+tools/         recorder, sample generator, replay + attacks, report
+tests/         Python tests
+rc.py          command-line console
+docs/PLAN.md   phase-by-phase plan
+```
 
 ## Data
 
-Real traffic comes from the [OpenSky Network](https://opensky-network.org) (non-commercial use). The repository ships only a synthetic sample and the recorder script.
+Real traffic comes from the [OpenSky Network](https://opensky-network.org) (non-commercial use). The repository ships only the sample generator and the recorder script, no recorded data.
 
 ## Disclaimer
 

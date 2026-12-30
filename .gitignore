@@ -5,3 +5,6 @@ __pycache__/
 .venv/
 data/recording_*.jsonl
 .env
+data/sample_yyz.jsonl
+station/target/
+.pytest_cache/
