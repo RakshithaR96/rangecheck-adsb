@@ -1,4 +1,4 @@
-"""WGS-84 geometry, kept identical to station/src/com/rangecheck/Geo.java."""
+"""WGS-84 geometry, kept identical to black-picket/src/main/java/com/rangecheck/Geo.java."""
 from __future__ import annotations
 
 import math

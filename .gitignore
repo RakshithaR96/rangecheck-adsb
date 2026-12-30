@@ -6,5 +6,5 @@ __pycache__/
 data/recording_*.jsonl
 .env
 data/sample_yyz.jsonl
-station/target/
+black-picket/target/
 .pytest_cache/

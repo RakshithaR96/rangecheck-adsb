@@ -50,7 +50,7 @@ def cmd_build(_=None) -> None:
     classes = ROOT / "build" / "classes"
     shutil.rmtree(classes, ignore_errors=True)
     classes.mkdir(parents=True)
-    src = [str(p) for p in (ROOT / "station" / "src" / "main" / "java").rglob("*.java")]
+    src = [str(p) for p in (ROOT / "black-picket" / "src" / "main" / "java").rglob("*.java")]
     subprocess.run(["javac", "--release", "17", "-d", str(classes), *src], check=True)
     subprocess.run(["jar", "--create", "--file", str(JAR), "--main-class", "com.rangecheck.Main",
                     "-C", str(classes), "."], check=True)
