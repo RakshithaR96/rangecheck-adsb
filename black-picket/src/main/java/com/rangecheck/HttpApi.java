@@ -16,11 +16,11 @@ import java.util.concurrent.Executors;
  * HTTP endpoints on the JDK's built-in server (no frameworks).
  *
  *   POST /adsb      ADS-B claims, one per line
- *   POST /range     DME range measurements, one per line
+ *   POST /range     independent range measurements, one per line
  *   POST /reset     start a new run (?run=ID)
  *   GET  /tracks    current tracks as JSON
  *   GET  /alerts    recent alerts as JSON (newest first)
- *   GET  /summary   counters + station position
+ *   GET  /summary   counters + Range Station position
  *   GET  /health    "ok"
  *
  * A single-thread executor means messages are processed strictly in arrival order.

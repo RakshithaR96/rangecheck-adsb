@@ -3,7 +3,7 @@ package com.rangecheck;
 /**
  * WGS-84 geometry helpers.
  *
- * A DME measures SLANT range: the straight-line distance from the ground
+ * The Range Station measures SLANT range: the straight-line distance from its
  * antenna to the aircraft, through the air. To compare that with an ADS-B
  * position we convert both points to Earth-centred (ECEF) x/y/z metres and
  * take the 3D distance between them.

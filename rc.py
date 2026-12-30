@@ -37,10 +37,10 @@ DEFAULT_RECORDING = ROOT / "data" / "sample_yyz.jsonl"
 PICKET_URL = os.environ.get("RC_PICKET_URL", "http://127.0.0.1:8090")
 
 
-def station_position() -> tuple[float, float, float]:
-    """Ask the running station where its DME is, so replay and station always agree."""
+def range_station_position() -> tuple[float, float, float]:
+    """Ask Black Picket where the Range Station is, so replay and detector always agree."""
     with urllib.request.urlopen(f"{PICKET_URL}/summary", timeout=3) as r:
-        st = json.loads(r.read())["station"]
+        st = json.loads(r.read())["range_station"]
     return st["lat"], st["lon"], st["alt_m"], st["coverage_m"]
 
 
@@ -83,7 +83,7 @@ def _replay(scenario: str, recording: Path, speed: float, quiet: bool = False, s
     if not recording.exists():
         sys.exit(f"{recording} not found. Run 'python rc.py sample' or 'python rc.py record' first.")
     try:
-        lat, lon, alt, cov = station_position()
+        lat, lon, alt, cov = range_station_position()
     except Exception:
         sys.exit(f"Black Picket not reachable at {PICKET_URL}. Start it with 'python rc.py picket'.")
 
@@ -113,7 +113,7 @@ def cmd_report(args) -> None:
 
 
 def cmd_demo(args) -> None:
-    """Every scenario, over N seeds (different attack victims, positions and DME noise)."""
+    """Every scenario, over N seeds (different attack victims, positions and range noise)."""
     seeds = range(42, 42 + args.seeds)
     print(f"{args.seeds} seed(s) per scenario\n")
     print(f"{'scenario':10s} {'caught':>9s} {'false alarms':>13s} {'median detect':>14s}")

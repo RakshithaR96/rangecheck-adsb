@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Behaviour tests for the three checks. Each test flies one aircraft past the
- * station, 5 s between reports, and looks at its status and the alerts raised.
+ * Range Station, 5 s between reports, and looks at its status and the alerts raised.
  */
 class BlackPicketTest {
 
@@ -33,7 +33,7 @@ class BlackPicketTest {
         picket = new BlackPicket(S_LAT, S_LON, S_ALT, 200_000, log);
     }
 
-    /** True position at step i: flying east at 200 m/s, 9 km up, starting 60 km north of the station. */
+    /** True position at step i: flying east at 200 m/s, 9 km up, starting 60 km north of the Range Station. */
     private static double[] truePos(int i) {
         double[] start = Geo.destination(S_LAT, S_LON, 0, 60_000);
         return Geo.destination(start[0], start[1], 90, 200 * STEP * i);
@@ -90,7 +90,7 @@ class BlackPicketTest {
         for (int i = 0; i < 12; i++) {
             double[] real = truePos(i);
             double[] claimed = i >= 6
-                    ? Geo.destination(real[0], real[1], 0, 15_000) // 15 km further from the station
+                    ? Geo.destination(real[0], real[1], 0, 15_000) // 15 km further from the Range Station
                     : real;
             claim(i, claimed);
             range(i, real);                                       // the measurement stays honest
@@ -113,8 +113,8 @@ class BlackPicketTest {
     }
 
     @Test
-    void slowDriftAlongTheRangeCircleIsNotCaughtByOneStation() {
-        // Known limitation: keep the distance to the station exact, move sideways slowly.
+    void slowDriftAlongTheRangeCircleIsNotCaughtByOneRangeStation() {
+        // Known limitation: keep the distance to the Range Station exact, move sideways slowly.
         for (int i = 0; i < 40; i++) {
             double[] real = truePos(i);
             double dist = Geo.groundDistance(S_LAT, S_LON, real[0], real[1]);

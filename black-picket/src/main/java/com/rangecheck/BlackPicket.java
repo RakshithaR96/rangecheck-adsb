@@ -25,7 +25,7 @@ import java.util.Map;
  *
  * Three checks, from cheapest to strongest:
  *  1. Kinematics  - did the aircraft move faster than any airliner can?
- *  2. Range reply - does anything answer our DME interrogation at all? (ghosts don't)
+ *  2. Range reply - does anything answer our range interrogation at all? (ghosts don't)
  *  3. Range match - does the measured slant range agree with the claimed position?
  *
  * Not thread-safe on purpose: the HTTP layer feeds it from a single thread,
@@ -34,7 +34,7 @@ import java.util.Map;
 public final class BlackPicket {
 
     // --- Tuning knobs (see README "How detection works") ---
-    static final double RANGE_TOLERANCE_M = 1_000;   // DME noise is ~150 m; spoof offsets are km
+    static final double RANGE_TOLERANCE_M = 1_000;   // range noise is ~150 m; spoof offsets are km
     static final double MAX_SPEED_MPS = 400;          // ~780 kt ground speed, above any airliner
     static final double UNVERIFIED_AFTER_S = 20;      // no range reply for this long...
     static final int UNVERIFIED_AFTER_CLAIMS = 5;     // ...AND for this many claims in a row
@@ -42,7 +42,7 @@ public final class BlackPicket {
     static final double PAIR_WINDOW_S = 1.0;          // claim and measurement must be this close in time
     static final double STALE_AFTER_S = 60;           // drop tracks not heard from for this long
 
-    private final double stationLat, stationLon, stationAltM, coverageM;
+    private final double rangeStationLat, rangeStationLon, rangeStationAltM, coverageM;
     private final Map<String, Track> tracks = new HashMap<>();
     private final Deque<Map<String, Object>> recentAlerts = new ArrayDeque<>();
     private final PrintWriter alertLog;
@@ -50,9 +50,9 @@ public final class BlackPicket {
     private long claimsIn, rangesIn, rejected;
 
     public BlackPicket(double lat, double lon, double altM, double coverageM, Path alertLogFile) throws IOException {
-        this.stationLat = lat;
-        this.stationLon = lon;
-        this.stationAltM = altM;
+        this.rangeStationLat = lat;
+        this.rangeStationLon = lon;
+        this.rangeStationAltM = altM;
         this.coverageM = coverageM;
         if (alertLogFile.getParent() != null) Files.createDirectories(alertLogFile.getParent());
         this.alertLog = new PrintWriter(new FileWriter(alertLogFile.toFile(), true), true);
@@ -114,7 +114,7 @@ public final class BlackPicket {
         if (tr.rangeT == tr.pairedAtRangeT) return true; // already used this measurement
         tr.pairedAtRangeT = tr.rangeT;
 
-        double expected = Geo.slantRange(stationLat, stationLon, stationAltM, tr.lat, tr.lon, tr.altM);
+        double expected = Geo.slantRange(rangeStationLat, rangeStationLon, rangeStationAltM, tr.lat, tr.lon, tr.altM);
         double residual = Math.abs(tr.rangeM - expected);
         tr.addResidual(residual);
         if (!tr.residualWindowFull()) return true;
@@ -135,9 +135,9 @@ public final class BlackPicket {
     private void checkUnverified(Track tr) {
         double lastEvidence = Double.isNaN(tr.rangeT) ? tr.firstSeen : tr.rangeT;
         if (tr.claimsSinceRange < UNVERIFIED_AFTER_CLAIMS || tr.t - lastEvidence < UNVERIFIED_AFTER_S) return;
-        double dist = Geo.slantRange(stationLat, stationLon, stationAltM, tr.lat, tr.lon, tr.altM);
+        double dist = Geo.slantRange(rangeStationLat, rangeStationLon, rangeStationAltM, tr.lat, tr.lon, tr.altM);
         if (dist > coverageM) {
-            tr.reason = "outside DME coverage";
+            tr.reason = "outside Range Station coverage";
             return;
         }
         setStatus(tr, Status.UNVERIFIED, "NO_RANGE_REPLY", tr.t,
@@ -243,11 +243,11 @@ public final class BlackPicket {
         m.put("ranges_in", rangesIn);
         m.put("rejected_lines", rejected);
         Map<String, Object> st = new LinkedHashMap<>();
-        st.put("lat", stationLat);
-        st.put("lon", stationLon);
-        st.put("alt_m", stationAltM);
+        st.put("lat", rangeStationLat);
+        st.put("lon", rangeStationLon);
+        st.put("alt_m", rangeStationAltM);
         st.put("coverage_m", coverageM);
-        m.put("station", st);
+        m.put("range_station", st);
         return m;
     }
 }
