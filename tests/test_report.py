@@ -52,4 +52,4 @@ def test_alerts_from_other_runs_are_ignored(tmp_path):
 def test_markdown_explains_a_missed_drift(tmp_path):
     _setup(tmp_path, [{"event": "reset", "run_id": "run-B"}, _alert(320, "c30001")])
     md = report.markdown(report.score(str(tmp_path)))
-    assert "Attacks caught: 1/2" in md and "single DME cannot see it" in md
+    assert "Attacks caught: 1/2" in md and "single Range Station cannot see it" in md

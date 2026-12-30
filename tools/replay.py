@@ -1,8 +1,8 @@
-"""Replay a recording into the ground station, optionally injecting spoofing attacks.
+"""Replay a recording into Black Picket, optionally injecting spoofing attacks.
 
 For every time step the replay sends two streams, like the real world would:
   1. ADS-B claims: what each aircraft broadcasts (attackers can change these)
-  2. DME ranges:   what the ground station measures from the REAL aircraft
+  2. Ranges:       what the Range Station measures from the REAL aircraft
                    (true position + noise). Ghosts have no real aircraft, so no range.
 
 Attacks (all positions are computed, nothing hard-coded):
@@ -10,8 +10,8 @@ Attacks (all positions are computed, nothing hard-coded):
   jump   - a real aircraft's broadcast position suddenly shifts 15 km
   drift  - a real aircraft's position slides 15 km ALONG its range circle, slowly.
            Range stays the same and speed stays plausible, so v1's checks should
-           MISS it. This is deliberate: it shows the limit of a single DME and
-           motivates v3 (more stations / ML).
+           MISS it. This is deliberate: it shows the limit of a single Range
+           Station and motivates v3 (more Range Stations / ML).
 
 What was injected, and when, is written to run/ground_truth.jsonl so the report
 can score the detector.
@@ -31,8 +31,8 @@ from pathlib import Path
 
 from geo import bearing, destination, ground_distance, slant_range
 
-DME_NOISE_M = 150.0      # 1-sigma range noise
-DME_MISS_PROB = 0.02     # fraction of interrogations that get no reply
+RANGE_NOISE_M = 150.0      # 1-sigma range noise
+RANGE_MISS_PROB = 0.02     # fraction of interrogations that get no reply
 JUMP_KM = 15.0
 
 SCENARIOS = {
@@ -73,7 +73,7 @@ def _presence(steps: dict[float, list[dict]]) -> dict[str, list[dict]]:
     return tracks
 
 
-def plan(scenario: str, steps: dict, station: tuple[float, float, float], seed: int = 42) -> list[Attack]:
+def plan(scenario: str, steps: dict, range_station: tuple[float, float, float], seed: int = 42) -> list[Attack]:
     rng = random.Random(seed)
     times = list(steps)
     t0, t1 = times[0], times[-1]
@@ -83,14 +83,14 @@ def plan(scenario: str, steps: dict, station: tuple[float, float, float], seed: 
     attacks: list[Attack] = []
 
     def pick_victim(start: float, duration: float) -> dict | None:
-        """A real airborne aircraft, 20-150 km from the station, present for the whole attack."""
+        """A real airborne aircraft, 20-150 km from the Range Station, present for the whole attack."""
         best = []
         for icao, rows in tracks.items():
             ts = [r["t"] for r in rows]
             if ts[0] > start - 30 or ts[-1] < start + duration + 30:
                 continue
             r = min(rows, key=lambda x: abs(x["t"] - start))
-            d = ground_distance(station[0], station[1], r["lat"], r["lon"])
+            d = ground_distance(range_station[0], range_station[1], r["lat"], r["lon"])
             if 20_000 < d < 150_000 and not r["on_ground"] and r["alt_m"] > 1000:
                 best.append(icao)
         return tracks[rng.choice(sorted(best))][0] if best else None
@@ -104,7 +104,7 @@ def plan(scenario: str, steps: dict, station: tuple[float, float, float], seed: 
                     break
             callsign = f"{rng.choice(['ACA', 'WJA', 'POE'])}{rng.randint(3000, 3999)}"
             b = rng.uniform(0, 360)
-            lat, lon = destination(station[0], station[1], b, 80_000)
+            lat, lon = destination(range_station[0], range_station[1], b, 80_000)
             attacks.append(Attack("ghost", icao, callsign, start, start + 600,
                                   "fake aircraft with no real transponder",
                                   {"lat": lat, "lon": lon, "hdg": (b + 180 + rng.uniform(-30, 30)) % 360,
@@ -116,7 +116,7 @@ def plan(scenario: str, steps: dict, station: tuple[float, float, float], seed: 
         if v is None:
             print(f"warning: no suitable aircraft for '{kind}' attack in this recording; skipped")
             return
-        detail = (f"broadcast position shifted {JUMP_KM:.0f} km away from the station"
+        detail = (f"broadcast position shifted {JUMP_KM:.0f} km away from the Range Station"
                   if kind == "jump" else
                   f"position slides {JUMP_KM:.0f} km along its range circle (range unchanged)")
         attacks.append(Attack(kind, v["icao"], v["callsign"], start, start + duration, detail))
@@ -136,13 +136,13 @@ def plan(scenario: str, steps: dict, station: tuple[float, float, float], seed: 
     return attacks
 
 
-def _spoofed_position(a: Attack, r: dict, t: float, station) -> tuple[float, float]:
+def _spoofed_position(a: Attack, r: dict, t: float, range_station) -> tuple[float, float]:
     """Where the attacker makes the aircraft APPEAR to be."""
-    s_lat, s_lon = station[0], station[1]
+    s_lat, s_lon = range_station[0], range_station[1]
     b = bearing(s_lat, s_lon, r["lat"], r["lon"])
     if a.kind == "jump":
         return destination(r["lat"], r["lon"], b, JUMP_KM * 1000)
-    # drift: trapezoid offset (ramp 180 s, hold, ramp 180 s), rotated around the station
+    # drift: trapezoid offset (ramp 180 s, hold, ramp 180 s), rotated around the Range Station
     ramp = 180.0
     frac = min(1.0, (t - a.start) / ramp, (a.end - t) / ramp)
     dist = ground_distance(s_lat, s_lon, r["lat"], r["lon"])
@@ -163,13 +163,13 @@ def _post(url: str, body: str) -> None:
         resp.read()
 
 
-def run(target: str, recording: str, scenario: str, station: tuple[float, float, float],
+def run(target: str, recording: str, scenario: str, range_station: tuple[float, float, float],
         speed: float = 10.0, coverage_m: float = 200_000, seed: int = 42, run_dir: str = "run",
         stop: threading.Event | None = None, progress=None) -> dict:
-    """Replay `recording` into the station at `target`. speed<=0 means as fast as possible."""
+    """Replay `recording` into Black Picket at `target`. speed<=0 means as fast as possible."""
     stop = stop or threading.Event()
     steps = load(recording)
-    attacks = plan(scenario, steps, station, seed)
+    attacks = plan(scenario, steps, range_station, seed)
     by_icao = {a.icao: a for a in attacks if a.kind != "ghost"}
     ghosts = [a for a in attacks if a.kind == "ghost"]
     rng = random.Random(seed + 1)
@@ -201,12 +201,12 @@ def run(target: str, recording: str, scenario: str, station: tuple[float, float,
             lat, lon = r["lat"], r["lon"]
             a = by_icao.get(r["icao"])
             if a and a.start <= t <= a.end:
-                lat, lon = _spoofed_position(a, r, t, station)
+                lat, lon = _spoofed_position(a, r, t, range_station)
             claims.append(_line(r, lat, lon))
             # The measurement always comes from where the aircraft REALLY is
-            true_r = slant_range(*station, r["lat"], r["lon"], r["alt_m"])
-            if true_r <= coverage_m and rng.random() > DME_MISS_PROB:
-                measured = max(0.0, true_r + rng.gauss(0, DME_NOISE_M))
+            true_r = slant_range(*range_station, r["lat"], r["lon"], r["alt_m"])
+            if true_r <= coverage_m and rng.random() > RANGE_MISS_PROB:
+                measured = max(0.0, true_r + rng.gauss(0, RANGE_NOISE_M))
                 ranges.append(f"{r['icao']},{t},{measured:.1f}")
         for g in ghosts:
             if g.start <= t <= g.end:
