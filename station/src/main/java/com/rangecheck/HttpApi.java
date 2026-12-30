@@ -27,11 +27,11 @@ import java.util.concurrent.Executors;
  */
 public final class HttpApi {
 
-    private final GroundStation station;
+    private final BlackPicket picket;
     private HttpServer server;
 
-    public HttpApi(GroundStation station) {
-        this.station = station;
+    public HttpApi(BlackPicket picket) {
+        this.picket = picket;
     }
 
     public void start(String host, int port) throws IOException {
@@ -39,9 +39,9 @@ public final class HttpApi {
         server.createContext("/adsb", ex -> ingest(ex, true));
         server.createContext("/range", ex -> ingest(ex, false));
         server.createContext("/reset", this::reset);
-        server.createContext("/tracks", ex -> json(ex, station.tracksView()));
-        server.createContext("/alerts", ex -> json(ex, station.alertsView()));
-        server.createContext("/summary", ex -> json(ex, station.summary()));
+        server.createContext("/tracks", ex -> json(ex, picket.tracksView()));
+        server.createContext("/alerts", ex -> json(ex, picket.alertsView()));
+        server.createContext("/summary", ex -> json(ex, picket.summary()));
         server.createContext("/health", ex -> send(ex, 200, "text/plain", "ok\n"));
         server.setExecutor(Executors.newSingleThreadExecutor());
         server.start();
@@ -64,12 +64,12 @@ public final class HttpApi {
         for (String line : body.split("\n")) {
             if (line.isBlank()) continue;
             try {
-                if (isClaim) station.onClaim(Messages.AdsbReport.parse(line));
-                else station.onRange(Messages.RangeMeasurement.parse(line));
+                if (isClaim) picket.onClaim(Messages.AdsbReport.parse(line));
+                else picket.onRange(Messages.RangeMeasurement.parse(line));
                 ok++;
             } catch (RuntimeException e) {
                 bad++;
-                station.countRejected();
+                picket.countRejected();
             }
         }
         Map<String, Object> r = new LinkedHashMap<>();
@@ -85,7 +85,7 @@ public final class HttpApi {
         }
         String q = ex.getRequestURI().getQuery();
         String run = (q != null && q.startsWith("run=")) ? q.substring(4) : "unnamed";
-        station.reset(run.replaceAll("[^A-Za-z0-9_.-]", ""));
+        picket.reset(run.replaceAll("[^A-Za-z0-9_.-]", ""));
         send(ex, 200, "text/plain", "reset\n");
     }
 

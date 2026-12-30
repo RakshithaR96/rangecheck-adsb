@@ -18,19 +18,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Behaviour tests for the three checks. Each test flies one aircraft past the
  * station, 5 s between reports, and looks at its status and the alerts raised.
  */
-class GroundStationTest {
+class BlackPicketTest {
 
     private static final double S_LAT = 43.6777, S_LON = -79.6248, S_ALT = 173;
     private static final double STEP = 5, T0 = 1_766_150_400;
     private static final String ICAO = "c0ffee";
 
-    private GroundStation station;
+    private BlackPicket picket;
 
     @BeforeEach
     void setUp() throws Exception {
         Path log = Files.createTempFile("alerts", ".jsonl");
         log.toFile().deleteOnExit();
-        station = new GroundStation(S_LAT, S_LON, S_ALT, 200_000, log);
+        picket = new BlackPicket(S_LAT, S_LON, S_ALT, 200_000, log);
     }
 
     /** True position at step i: flying east at 200 m/s, 9 km up, starting 60 km north of the station. */
@@ -40,21 +40,21 @@ class GroundStationTest {
     }
 
     private void claim(int i, double[] pos) {
-        station.onClaim(new AdsbReport(ICAO, "TST123", T0 + i * STEP, pos[0], pos[1], 9_000, 200, 90, false));
+        picket.onClaim(new AdsbReport(ICAO, "TST123", T0 + i * STEP, pos[0], pos[1], 9_000, 200, 90, false));
     }
 
     private void range(int i, double[] truePos) {
         double r = Geo.slantRange(S_LAT, S_LON, S_ALT, truePos[0], truePos[1], 9_000);
-        station.onRange(new RangeMeasurement(ICAO, T0 + i * STEP, r));
+        picket.onRange(new RangeMeasurement(ICAO, T0 + i * STEP, r));
     }
 
     private String status() {
-        return (String) station.tracksView().stream()
+        return (String) picket.tracksView().stream()
                 .filter(m -> ICAO.equals(m.get("icao"))).findFirst().orElseThrow().get("status");
     }
 
     private List<String> alertTypes() {
-        return station.alertsView().stream().map(a -> (String) a.get("type")).toList();
+        return picket.alertsView().stream().map(a -> (String) a.get("type")).toList();
     }
 
     @Test
@@ -64,7 +64,7 @@ class GroundStationTest {
             range(i, truePos(i));
         }
         assertEquals("VERIFIED", status());
-        assertTrue(station.alertsView().isEmpty());
+        assertTrue(picket.alertsView().isEmpty());
     }
 
     @Test
@@ -125,31 +125,31 @@ class GroundStationTest {
             range(i, real);
         }
         assertEquals("VERIFIED", status());
-        assertTrue(station.alertsView().isEmpty());
+        assertTrue(picket.alertsView().isEmpty());
     }
 
     @Test
     void aircraftOutsideCoverageIsNotFlagged() throws Exception {
         Path log = Files.createTempFile("alerts", ".jsonl");
         log.toFile().deleteOnExit();
-        station = new GroundStation(S_LAT, S_LON, S_ALT, 10_000, log); // 10 km coverage only
+        picket = new BlackPicket(S_LAT, S_LON, S_ALT, 10_000, log); // 10 km coverage only
         for (int i = 0; i < 10; i++) claim(i, truePos(i));            // aircraft is ~60 km away
         assertEquals("PENDING", status());
-        assertTrue(station.alertsView().isEmpty());
+        assertTrue(picket.alertsView().isEmpty());
     }
 
     @Test
     void resetClearsTracksAndAlerts() {
         for (int i = 0; i < 10; i++) claim(i, truePos(i));
-        station.reset("test-run");
-        assertTrue(station.tracksView().isEmpty());
-        assertTrue(station.alertsView().isEmpty());
-        assertEquals(0, ((Number) ((Map<?, ?>) station.summary()).get("tracks")).intValue());
+        picket.reset("test-run");
+        assertTrue(picket.tracksView().isEmpty());
+        assertTrue(picket.alertsView().isEmpty());
+        assertEquals(0, ((Number) ((Map<?, ?>) picket.summary()).get("tracks")).intValue());
     }
 
     @Test
     void medianOfOddAndEvenWindows() {
-        assertEquals(2.0, GroundStation.median(List.of(3.0, 1.0, 2.0)), 0);
-        assertEquals(2.5, GroundStation.median(List.of(4.0, 1.0, 2.0, 3.0)), 0);
+        assertEquals(2.0, BlackPicket.median(List.of(3.0, 1.0, 2.0)), 0);
+        assertEquals(2.5, BlackPicket.median(List.of(4.0, 1.0, 2.0, 3.0)), 0);
     }
 }

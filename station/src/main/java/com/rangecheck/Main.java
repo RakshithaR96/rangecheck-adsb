@@ -3,7 +3,7 @@ package com.rangecheck;
 import java.nio.file.Path;
 
 /**
- * RangeCheck ground station - entry point.
+ * Black Picket - entry point of the RangeCheck detector.
  *
  * Environment variables (all optional):
  *   RC_PORT          default 8090
@@ -25,10 +25,10 @@ public final class Main {
         double coverageKm = Double.parseDouble(env("RC_COVERAGE_KM", "200"));
         Path log = Path.of(env("RC_ALERT_LOG", "run/alerts.jsonl"));
 
-        GroundStation station = new GroundStation(lat, lon, alt, coverageKm * 1000, log);
-        HttpApi api = new HttpApi(station);
+        BlackPicket picket = new BlackPicket(lat, lon, alt, coverageKm * 1000, log);
+        HttpApi api = new HttpApi(picket);
         api.start(bind, port);
-        System.out.printf("RangeCheck ground station on http://%s:%d  (DME at %.4f, %.4f, coverage %.0f km)%n",
+        System.out.printf("RangeCheck Black Picket on http://%s:%d  (DME at %.4f, %.4f, coverage %.0f km)%n",
                 bind, port, lat, lon, coverageKm);
         System.out.println("Alerts are logged to " + log);
         Runtime.getRuntime().addShutdownHook(new Thread(api::stop));

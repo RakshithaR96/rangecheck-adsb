@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The ground station: keeps a track per aircraft and checks every ADS-B claim
+ * Black Picket, the spoofing detector: keeps a track per aircraft and checks every ADS-B claim
  * against independent evidence.
  *
  * Three checks, from cheapest to strongest:
@@ -31,7 +31,7 @@ import java.util.Map;
  * Not thread-safe on purpose: the HTTP layer feeds it from a single thread,
  * which keeps message order (and therefore results) deterministic.
  */
-public final class GroundStation {
+public final class BlackPicket {
 
     // --- Tuning knobs (see README "How detection works") ---
     static final double RANGE_TOLERANCE_M = 1_000;   // DME noise is ~150 m; spoof offsets are km
@@ -49,7 +49,7 @@ public final class GroundStation {
     private double clock = Double.NaN;  // latest simulation time seen
     private long claimsIn, rangesIn, rejected;
 
-    public GroundStation(double lat, double lon, double altM, double coverageM, Path alertLogFile) throws IOException {
+    public BlackPicket(double lat, double lon, double altM, double coverageM, Path alertLogFile) throws IOException {
         this.stationLat = lat;
         this.stationLon = lon;
         this.stationAltM = altM;
