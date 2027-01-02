@@ -59,6 +59,19 @@ An aircraft is `VERIFIED` once three measurements in a row agree with its claims
 
 The same holds with irregular 10-second reports (closer to real OpenSky data): all ghosts and jumps caught, zero false alarms, jumps detected in a median of 5 s.
 
+### Real traffic
+
+First live recording: 10 minutes of OpenSky traffic around Toronto Pearson on 2 January 2027 (961 position reports, one run per scenario). The positions are real; the range measurements are still simulated from them.
+
+| Scenario | Caught | False alarms | Time to detect |
+|---|---|---|---|
+| normal | - | 0 | - |
+| mixed (1 ghost + 1 jump) | 2/2 | 0 | ghost 174 s, jump 4 s |
+
+The ghost took longer than the usual 20 s most likely because the recording opens with about 6 minutes of sparse, old positions that OpenSky still returned for some aircraft. The replay only sends ghost reports at recorded times, so the detector had little to work with until regular traffic began. A synthetic recording with a similar sparse start showed the same delay (138 s, against 20 s without it).
+
+### Known miss
+
 **The drift attack is missed on purpose.** It keeps the aircraft's distance from the Range Station exactly right and moves slowly enough to look physically possible, so one Range Station cannot see it. Phase 4 adds a second Range Station, which can.
 
 ## Quick start
@@ -81,7 +94,7 @@ python rc.py record --minutes 60      # record real traffic around Toronto Pears
 python rc.py replay mixed --recording data/recording_yyz.jsonl
 ```
 
-Anonymous OpenSky access works with lower limits. For more, create an API client in your OpenSky account and set `OPENSKY_CLIENT_ID` and `OPENSKY_CLIENT_SECRET`. The recorder has not yet been run against the live API, so treat it as untested until the first real recording.
+Anonymous OpenSky access works with lower limits. For more, create an API client in your OpenSky account and set `OPENSKY_CLIENT_ID` and `OPENSKY_CLIENT_SECRET`.
 
 ## Tests
 
