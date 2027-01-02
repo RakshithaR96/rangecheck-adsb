@@ -78,7 +78,7 @@ Two recordings of real position reports around Toronto Pearson, made with OpenSk
 | Time to detect the ghost | 174 s | 22 s |
 | Time to detect the jump | 4 s | 6 s |
 
-**Why the ghost took 174 s in recording 1:** most likely because it opens with about 6 minutes of sparse, old positions that OpenSky still returned for some aircraft. The replay only sends ghost reports at recorded times, so the detector had little to work with until regular traffic began. In recording 2, 18 old position reports were removed from the start before the replay.
+**Why the ghost took 174 s in recording 1:** most likely because it opens with about 6 minutes of sparse, old positions that OpenSky still returned for some aircraft. The replay only sends ghost reports at recorded times, so the detector had little to work with until regular traffic began. In recording 2, 18 old position reports were removed from the start before the replay. The recorder now skips positions more than 60 s old, so new recordings do not need this step.
 
 **Drift** has only been tested on synthetic position reports. Recording 2 had no aircraft suitable for the attack.
 
@@ -112,7 +112,7 @@ Anonymous OpenSky access works with lower limits. For more, create an API client
 
 ```bash
 cd black-picket && mvn test      # JUnit 5: geometry, message parsing, all three checks, the drift limitation
-python -m pytest tests           # pytest: geometry, attack planning, report scoring
+python -m pytest tests           # pytest: geometry, recorder, attack planning, report scoring
 ```
 
 ## Project layout
