@@ -36,11 +36,11 @@ RANGE_MISS_PROB = 0.02     # fraction of interrogations that get no reply
 JUMP_KM = 15.0
 
 SCENARIOS = {
-    "normal": "Real traffic only. Expect no alerts (any alert is a false alarm).",
+    "normal": "No attack. Expect no alerts (any alert is a false alarm).",
     "ghost": "Two fake aircraft appear and fly across the area.",
-    "jump": "One real aircraft's broadcast position jumps 15 km for 4 minutes.",
-    "drift": "One real aircraft slowly slides 15 km along its range circle (designed to evade v1).",
-    "mixed": "One ghost plus one jump, mixed into real traffic.",
+    "jump": "One aircraft's broadcast position jumps 15 km for 4 minutes.",
+    "drift": "One aircraft's position slowly slides 15 km along its range circle. Expect no alert: one Range Station cannot see this.",
+    "mixed": "One ghost plus one jump.",
 }
 
 
@@ -194,8 +194,8 @@ def run(target: str, recording: str, scenario: str, range_station: tuple[float, 
             break
         if speed > 0:  # keep sim time and wall time in step
             delay = (t - sim0) / speed - (time.monotonic() - wall0)
-            if delay > 0:
-                time.sleep(delay)
+            if delay > 0 and stop.wait(delay):  # like sleep, but ends early if asked to stop
+                break
         claims, ranges = [], []
         for r in steps[t]:
             lat, lon = r["lat"], r["lon"]

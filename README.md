@@ -105,8 +105,9 @@ Use `python3` on Linux/macOS if `python` isn't Python 3. Scenarios: `normal`, `g
 python -m pip install -r requirements.txt   # once
 python rc.py picket                         # terminal 1
 python rc.py dashboard                      # terminal 2: then open http://127.0.0.1:8000
-python rc.py replay mixed --speed 20        # terminal 3: watch the attacks appear
 ```
+
+Click a scenario to start it. The buttons replay the synthetic sample; to use a recording of real position reports, start the dashboard with `--recording data/recording_yyz.jsonl`.
 
 | On the map | Status | Meaning |
 |---|---|---|
@@ -115,7 +116,7 @@ python rc.py replay mixed --speed 20        # terminal 3: watch the attacks appe
 | Orange, dashed ring | `UNVERIFIED` | No range reply: possible ghost |
 | Red, solid ring | `SUSPECT` | Contradicts the evidence |
 
-The map only displays what Black Picket decides. The background map needs internet access.
+The page also lists every alert in the run. It only displays what Black Picket decides. The background map needs internet access.
 
 ### Real data
 

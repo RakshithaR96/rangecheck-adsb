@@ -71,9 +71,12 @@ def cmd_picket(_=None) -> None:
 def cmd_dashboard(args) -> None:
     try:
         import uvicorn
-        from dashboard.server import app
+        from dashboard.server import app, replayer
     except ImportError as e:
         sys.exit(f"The dashboard needs extra packages ({e}). Run: {Path(sys.executable).name} -m pip install -r requirements.txt")
+    replayer.recording = Path(args.recording).resolve()
+    if args.recording != str(DEFAULT_RECORDING) and not replayer.recording.exists():
+        sys.exit(f"{args.recording} not found.")
     print(f"RangeCheck dashboard on http://127.0.0.1:{args.port}  (Ctrl+C to stop)", flush=True)
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 
@@ -151,6 +154,7 @@ def main() -> None:
 
     db = sub.add_parser("dashboard")
     db.add_argument("--port", type=int, default=8000)
+    db.add_argument("--recording", default=str(DEFAULT_RECORDING), help="traffic for the scenario buttons")
     db.set_defaults(fn=cmd_dashboard)
 
     s = sub.add_parser("sample")
