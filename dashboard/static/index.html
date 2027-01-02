@@ -13,10 +13,29 @@
 
   <aside>
     <h1>RangeCheck</h1>
+    <p id="clock"></p>
+
+    <h2>Run a scenario</h2>
+    <p id="traffic"></p>
+    <div id="scenarios"></div>
+    <div id="controls">
+      <label>Speed
+        <select id="speed">
+          <option value="10">10x</option>
+          <option value="20" selected>20x</option>
+          <option value="60">60x</option>
+        </select>
+      </label>
+      <progress id="progress" max="100" value="0" aria-label="Replay progress"></progress>
+      <button id="stop" type="button" disabled>Stop</button>
+    </div>
     <p id="message" role="status">Connecting…</p>
 
     <h2>Aircraft by status</h2>
     <ul id="legend"></ul>
+
+    <h2>Alerts, newest first</h2>
+    <ol id="alerts" tabindex="0" aria-label="Alerts"></ol>
 
     <h2>Aircraft</h2>
     <div id="table-box" tabindex="0" role="region" aria-label="Aircraft list">

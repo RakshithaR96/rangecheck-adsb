@@ -10,7 +10,7 @@ body {
   margin: 0;
   height: 100vh;
   display: grid;
-  grid-template-columns: 1fr 340px;
+  grid-template-columns: 1fr 380px;
   font: 14px/1.45 system-ui, sans-serif;
   color: var(--ink);
 }
@@ -27,13 +27,31 @@ aside {
 }
 h1 { margin: 0; font-size: 20px; }
 h2 { margin: 18px 0 6px; font-size: 13px; color: var(--ink-soft); font-weight: 600; }
-#message { margin: 4px 0 0; color: var(--ink-soft); }
+#clock { margin: 2px 0 0; color: var(--ink-soft); }
+#message { margin: 8px 0 0; }
+
+#traffic { margin: 0 0 8px; color: var(--ink-soft); }
+#scenarios { display: flex; flex-wrap: wrap; gap: 6px; }
+button, select { font: inherit; padding: 4px 11px; border: 1px solid #b5b5b5; border-radius: 6px; background: #fff; color: var(--ink); }
+button { cursor: pointer; }
+button:hover:enabled { background: #f2f2f2; }
+button:disabled { cursor: default; color: #767676; background: #f7f7f7; }
+button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+#controls { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+#progress { flex: 1; min-width: 0; accent-color: var(--ink); }
 .note { margin: 12px 0 0; font-size: 12px; color: var(--ink-soft); }
 
 #legend { margin: 0; padding: 0; list-style: none; }
-#legend li { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; padding: 3px 0; }
-#legend small { display: block; color: var(--ink-soft); }
+#legend li { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; padding: 2px 0; }
+#legend small { margin-left: 6px; color: var(--ink-soft); }
 #legend b { font-variant-numeric: tabular-nums; }
+
+#alerts { margin: 0; padding: 0; list-style: none; height: 150px; flex: none; overflow-y: auto; border-top: 1px solid var(--line); }
+#alerts li { padding: 5px 4px; border-bottom: 1px solid var(--line); }
+#alerts time { float: right; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+#alerts small { display: block; color: var(--ink-soft); }
+#alerts svg { display: inline-block; vertical-align: -4px; margin-right: 4px; }
+#alerts .empty { color: var(--ink-soft); }
 
 #table-box { flex: 1; min-height: 120px; overflow-y: auto; border-top: 1px solid var(--line); }
 table { width: 100%; border-collapse: collapse; }
@@ -45,7 +63,8 @@ td svg { vertical-align: -4px; margin-right: 4px; }
 .plane svg, #legend svg, td svg { display: block; }
 td svg { display: inline-block; }
 .flag { font-weight: 600; }
-.ring-label { font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
+.ring-label { font-size: 11px; color: var(--ink); white-space: nowrap;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; } /* readable on top of town names */
 
 @media (max-width: 760px) {
   body { grid-template-columns: 1fr; grid-template-rows: 55vh 1fr; height: auto; min-height: 100vh; }

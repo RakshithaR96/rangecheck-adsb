@@ -1,5 +1,5 @@
 // The map page. Once a second it asks the dashboard server for the latest state and redraws.
-// It never decides whether an aircraft is suspicious: the status always comes from Black Picket.
+// It never decides whether an aircraft is suspicious: statuses and alerts always come from Black Picket.
 
 // Worst first: this is also the order of the legend and the table.
 const STATUSES = {
@@ -106,7 +106,7 @@ function drawLegend(counts) {
     const li = document.createElement("li");
     li.innerHTML = planeSvg(status, 0, 22);
     const text = textElement("span", STATUSES[status].label);
-    text.append(textElement("small", STATUSES[status].meaning));
+    text.append(" ", textElement("small", STATUSES[status].meaning));
     li.append(text, textElement("b", counts[status] ?? 0));
     return li;
   }));
@@ -126,32 +126,129 @@ function drawTable(tracks) {
   }));
 }
 
+// Black Picket's alert types, in plain words.
+const ALERT_TEXT = {
+  KINEMATIC_JUMP: "Moved too fast",
+  RANGE_MISMATCH: "Range doesn't match",
+  NO_RANGE_REPLY: "No range reply",
+  RECOVERED: "Back to normal",
+};
+const timeOf = (t) => new Date(t * 1000).toLocaleTimeString();
+let alertsDrawn = "";
+
+function drawAlerts(alerts) {
+  const key = JSON.stringify(alerts);
+  if (key === alertsDrawn) return; // leave the list alone, so scrolling through it isn't interrupted
+  alertsDrawn = key;
+  const items = alerts.map((a) => {
+    const li = document.createElement("li");
+    li.append(textElement("time", timeOf(a.t)));
+    li.insertAdjacentHTML("beforeend", planeSvg(a.status, 0, 18));
+    li.append(textElement("b", nameOf(a)), ` ${ALERT_TEXT[a.type] ?? a.type}`, textElement("small", a.detail));
+    return li;
+  });
+  document.getElementById("alerts").replaceChildren(
+    ...(items.length ? items : [textElement("li", "No alerts in this run", "empty")]));
+}
+
+// ------------------------------------------------------------------ scenario buttons
+
+const $ = (id) => document.getElementById(id);
+let scenarios = {};
+
+async function post(path, body = {}) {
+  const response = await fetch(path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  if (!response.ok) say((await response.json()).detail);
+}
+
+async function createButtons() {
+  const answer = await (await fetch("/api/scenarios")).json();
+  scenarios = answer.scenarios;
+  $("traffic").textContent = `Traffic: ${answer.traffic}`;
+  $("scenarios").replaceChildren(...Object.entries(scenarios).map(([name, description]) => {
+    const button = textElement("button", name[0].toUpperCase() + name.slice(1));
+    button.type = "button";
+    button.title = description;
+    button.dataset.scenario = name;
+    button.disabled = true; // until we know Black Picket is running
+    button.onclick = () => post("/api/replay", { scenario: name, speed: Number($("speed").value) });
+    return button;
+  }));
+}
+$("stop").onclick = () => post("/api/stop");
+
+function drawControls(connected, replay) {
+  const running = replay.phase === "running";
+  for (const button of $("scenarios").children) {
+    button.disabled = running || !connected;
+    button.setAttribute("aria-pressed", String(running && button.dataset.scenario === replay.scenario));
+  }
+  $("stop").disabled = !running;
+  $("speed").disabled = running;
+  $("progress").value = running ? replay.percent : replay.phase === "finished" ? 100 : 0;
+}
+
+// ------------------------------------------------------------------ messages
+
+/** Only touch the page when the words change, so screen readers don't repeat themselves. */
+function say(text) {
+  if ($("message").textContent !== text) $("message").textContent = text;
+}
+
+let lastClock = null;
+let clockMovedAt = Date.now();
+const QUIET_MS = 10000;
+
+function describe(state) {
+  const { replay, summary, tracks } = state;
+  if (replay.phase === "running") return scenarios[replay.scenario] ?? "Replay running.";
+  const quiet = Date.now() - clockMovedAt > QUIET_MS;
+  if (tracks.length && !quiet && replay.phase === "idle") return "Receiving traffic.";
+  if (replay.phase === "failed") return `The ${replay.scenario} replay failed: ${replay.error}`;
+  if (replay.missing_attacks?.length && replay.phase === "finished") {
+    return `Finished, but no aircraft was suitable for the ${replay.missing_attacks.join(" and ")} attack, so it was skipped.`;
+  }
+  if (replay.phase !== "idle") return `The ${replay.scenario} replay has ${replay.phase}. The map shows its last moment.`;
+  if (tracks.length) return "No new traffic. The map shows the last moment received.";
+  return "Ready. Choose a scenario to start.";
+}
+
 // ------------------------------------------------------------------ polling
 
 function show(state) {
-  const message = document.getElementById("message");
-  const tracks = state.connected ? state.tracks : [];
+  const { connected, replay } = state;
+  const tracks = connected ? state.tracks : [];
   drawAircraft(tracks);
   drawTable(tracks);
-  drawLegend(state.connected ? state.summary.status_counts : {});
-  if (!state.connected) {
-    message.textContent = "Black Picket is not running. Start it with: python rc.py picket";
+  drawLegend(connected ? state.summary.status_counts : {});
+  drawAlerts(connected ? state.alerts : []);
+  drawControls(connected, replay);
+  if (!connected) {
+    $("clock").textContent = "";
+    say("Black Picket is not running. Start it with: python rc.py picket");
     return;
   }
+  const clock = state.summary.clock;
+  if (clock !== lastClock) {
+    lastClock = clock;
+    clockMovedAt = Date.now();
+  }
   drawStation(state.summary.range_station);
-  message.textContent = tracks.length
-    ? `Recording time ${new Date(state.summary.clock * 1000).toLocaleString()}`
-    : "Waiting for traffic. In another terminal, run: python rc.py replay mixed";
+  $("clock").textContent = clock == null ? "" : `Recording time ${new Date(clock * 1000).toLocaleString()}`;
+  say(describe(state));
 }
 
 async function poll() {
   try {
+    if (!$("scenarios").children.length) await createButtons();
     const response = await fetch("/api/state");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     show(await response.json());
   } catch (error) {
     console.error(error);
-    document.getElementById("message").textContent = "The dashboard has stopped. Start it with: python rc.py dashboard";
+    say("The dashboard has stopped. Start it with: python rc.py dashboard");
   }
   setTimeout(poll, POLL_MS); // ask again only after this answer, so requests never pile up
 }
