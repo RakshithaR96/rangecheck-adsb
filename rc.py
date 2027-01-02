@@ -3,6 +3,7 @@
 
   python rc.py build                        compile Black Picket (the Java detector)
   python rc.py picket                       run Black Picket (keep this terminal open)
+  python rc.py dashboard                    show the live map at http://127.0.0.1:8000
   python rc.py sample                       create data/sample_yyz.jsonl (synthetic, for development)
   python rc.py record --minutes 60          record real ADS-B around Toronto Pearson from OpenSky
   python rc.py replay jump --speed 10       replay a recording with an attack scenario
@@ -65,6 +66,16 @@ def cmd_picket(_=None) -> None:
         subprocess.run(["java", "-jar", str(JAR)], env=env, check=False)
     except KeyboardInterrupt:
         pass
+
+
+def cmd_dashboard(args) -> None:
+    try:
+        import uvicorn
+        from dashboard.server import app
+    except ImportError as e:
+        sys.exit(f"The dashboard needs extra packages ({e}). Run: {Path(sys.executable).name} -m pip install -r requirements.txt")
+    print(f"RangeCheck dashboard on http://127.0.0.1:{args.port}  (Ctrl+C to stop)", flush=True)
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 
 
 def cmd_sample(args) -> None:
@@ -137,6 +148,10 @@ def main() -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build").set_defaults(fn=cmd_build)
     sub.add_parser("picket").set_defaults(fn=cmd_picket)
+
+    db = sub.add_parser("dashboard")
+    db.add_argument("--port", type=int, default=8000)
+    db.set_defaults(fn=cmd_dashboard)
 
     s = sub.add_parser("sample")
     s.add_argument("--minutes", type=float, default=30)

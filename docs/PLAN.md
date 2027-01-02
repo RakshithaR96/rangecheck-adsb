@@ -55,7 +55,7 @@
 
 **How:** the dashboard calls the same functions as the CLI; Black Picket stays the single source of truth.
 
-**Done when:** one click runs a scenario and the spoofed aircraft turns red on the map; screenshots and a short GIF are in the README.
+**Done when:** one click runs a scenario and the spoofed aircraft stands out on the map: orange for a ghost (`UNVERIFIED`), red for a position that contradicts the evidence (`SUSPECT`); screenshots and a short GIF are in the README.
 
 **Medium:** "Turning a detector into something people can see". Next: Phase 3.
 **LinkedIn:** a 20-30 second screen recording of a ghost aircraft being flagged.

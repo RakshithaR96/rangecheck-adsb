@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RangeCheck</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="map" aria-label="Map of aircraft"></main>
+
+  <aside>
+    <h1>RangeCheck</h1>
+    <p id="message" role="status">Connecting…</p>
+
+    <h2>Aircraft by status</h2>
+    <ul id="legend"></ul>
+
+    <h2>Aircraft</h2>
+    <div id="table-box" tabindex="0" role="region" aria-label="Aircraft list">
+      <table>
+        <thead><tr><th>Callsign</th><th>Status</th><th class="num">Range error</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <p class="note">Range measurements and attacks are simulated. Research prototype, not for operational use.</p>
+  </aside>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

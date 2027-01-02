@@ -88,7 +88,7 @@ Two recordings of real position reports around Toronto Pearson, made with OpenSk
 
 ## Quick start
 
-Needs JDK 17+ and Python 3.9+. No other dependencies to run.
+Needs JDK 17+ and Python 3.9+. Only the live map needs extra packages.
 
 ```bash
 python rc.py sample            # create data/sample_yyz.jsonl (synthetic, deterministic)
@@ -98,6 +98,24 @@ python rc.py demo --seeds 10   # every scenario over 10 seeds (takes about a min
 ```
 
 Use `python3` on Linux/macOS if `python` isn't Python 3. Scenarios: `normal`, `ghost`, `jump`, `drift`, `mixed`.
+
+### Live map
+
+```bash
+python -m pip install -r requirements.txt   # once
+python rc.py picket                         # terminal 1
+python rc.py dashboard                      # terminal 2: then open http://127.0.0.1:8000
+python rc.py replay mixed --speed 20        # terminal 3: watch the attacks appear
+```
+
+| On the map | Status | Meaning |
+|---|---|---|
+| Green | `VERIFIED` | Position matches the range measurement |
+| Grey | `PENDING` | Not enough evidence yet |
+| Orange, dashed ring | `UNVERIFIED` | No range reply: possible ghost |
+| Red, solid ring | `SUSPECT` | Contradicts the evidence |
+
+The map only displays what Black Picket decides. The background map needs internet access.
 
 ### Real data
 
@@ -112,13 +130,15 @@ Anonymous OpenSky access works with lower limits. For more, create an API client
 
 ```bash
 cd black-picket && mvn test      # JUnit 5: geometry, message parsing, all three checks, the drift limitation
-python -m pytest tests           # pytest: geometry, recorder, attack planning, report scoring
+python -m pip install -r requirements-dev.txt
+python -m pytest tests           # pytest: geometry, recorder, dashboard server, attack planning, report scoring
 ```
 
 ## Project layout
 
 ```
 black-picket/  Black Picket, the Java detector (Maven project; rc.py builds it with plain javac)
+dashboard/     live map: FastAPI server and web page
 tools/         recorder, sample generator, replay + attacks, report
 tests/         Python tests
 rc.py          command-line console
