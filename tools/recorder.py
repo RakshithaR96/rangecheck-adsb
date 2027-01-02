@@ -29,6 +29,9 @@ TOKEN_URL = "https://auth.opensky-network.org/auth/realms/opensky-network/protoc
 # Box around Toronto Pearson (CYYZ), roughly 150 km across
 DEFAULT_BBOX = {"lamin": 42.95, "lamax": 44.40, "lomin": -80.70, "lomax": -78.55}
 
+# OpenSky keeps listing an aircraft for minutes after its last position. Skip positions older than this.
+MAX_AGE_S = 60
+
 
 class TokenManager:
     """OAuth2 client-credentials token, refreshed shortly before it expires."""
@@ -63,12 +66,15 @@ def fetch(bbox: dict, tokens: TokenManager | None) -> dict:
 
 
 def to_rows(snapshot: dict) -> list[dict]:
-    """Convert OpenSky state vectors (positional arrays) into our row format."""
+    """Convert OpenSky state vectors (positional arrays) into our row format, skipping old positions."""
     rows = []
+    now = snapshot.get("time")  # OpenSky's own clock, so a wrong clock on this computer doesn't matter
     for s in snapshot.get("states") or []:
         # index: 0 icao24, 1 callsign, 3 time_position, 5 lon, 6 lat, 7 baro_alt,
         #        8 on_ground, 9 velocity, 10 true_track, 13 geo_alt
         if s[5] is None or s[6] is None or s[3] is None:
+            continue
+        if now is not None and now - s[3] > MAX_AGE_S:
             continue
         alt = s[13] if s[13] is not None else (s[7] if s[7] is not None else 0.0)
         rows.append({
