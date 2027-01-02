@@ -9,7 +9,7 @@
 | Phase | Name | Main output | Estimate (part-time) |
 |---|---|---|---|
 | 0 (done) | Foundation | Repo, plan, README, architecture | 2-3 days |
-| 1 | Core detection | Black Picket (Java detector) + replay + attacks + scoring (CLI) | 2-3 weeks |
+| 1 (done) | Core detection | Black Picket (Java detector) + replay + attacks + scoring (CLI) | 2-3 weeks |
 | 2 | Dashboard | Web map with live alerts and scenario buttons | 1-2 weeks |
 | 3 | Production-ready | Docker, CI, AWS with OpenTofu + Ansible, monitoring, outage tests | 3-4 weeks |
 | 4 | AI + multiple Range Stations | ML detector, second Range Station, comparison | 3-4 weeks |

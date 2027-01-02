@@ -2,7 +2,7 @@
 
 Detecting ADS-B spoofing by cross-checking each aircraft's claimed position against an independent range measurement.
 
-> Status: **Phase 1, core detection.** See [docs/PLAN.md](docs/PLAN.md) for the phase-by-phase plan.
+> Status: **Phase 1 (core detection) is done.** Next: Phase 2, the dashboard. See [docs/PLAN.md](docs/PLAN.md) for the phase-by-phase plan.
 
 ## The problem
 
