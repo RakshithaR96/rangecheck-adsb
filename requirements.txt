@@ -1,0 +1,3 @@
+# Only needed for the dashboard. The detector, replay and report run without these.
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
