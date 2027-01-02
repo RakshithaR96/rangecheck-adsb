@@ -3,8 +3,7 @@ run/
 __pycache__/
 *.pyc
 .venv/
-data/recording_*.jsonl
+data/*.jsonl
 .env
-data/sample_yyz.jsonl
 black-picket/target/
 .pytest_cache/
