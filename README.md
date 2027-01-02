@@ -1,6 +1,6 @@
 # RangeCheck ADS-B
 
-Detecting ADS-B spoofing by cross-checking each aircraft's claimed position against an independent range measurement.
+Detecting ADS-B spoofing by cross-checking each aircraft's claimed position against an independent range measurement, which is simulated in this prototype.
 
 > Status: **Phase 1 (core detection) is done.** Next: Phase 2, the dashboard. See [docs/PLAN.md](docs/PLAN.md) for the phase-by-phase plan.
 
@@ -12,7 +12,7 @@ Aircraft broadcast their position over ADS-B with no encryption and no authentic
 
 An independent range measurement shows how far away an aircraft really is, by timing a radio reply. An attacker can fake a broadcast, but faking a timed reply is much harder. RangeCheck compares the two, using two components:
 
-- **Range Station:** the source of the independent range measurement. It is simulated by the replay tool.
+- **Range Station:** the source of the independent range measurement. In this prototype it is simulated by the replay tool; no real ranging equipment is used.
 - **Black Picket:** the Java detector. It checks every ADS-B claim against the measured ranges and raises alerts.
 
 ## Architecture
@@ -23,7 +23,7 @@ flowchart LR
     REC --> FILE[(Recording<br/>JSON lines)]
     FILE --> REP[Replay + attack injector<br/>Python]
     REP -- "ADS-B claims<br/>(may be spoofed)" --> BP
-    REP -- "Range Station measurements<br/>(from true positions)" --> BP
+    REP -- "Simulated range measurements<br/>(from recorded positions)" --> BP
     subgraph BP[Black Picket - Java]
         K[Kinematics check] --> R[Range reply check] --> M[Range match check]
     end
@@ -31,7 +31,7 @@ flowchart LR
     AL --> SC[Scoring report<br/>Python]
 ```
 
-For every time step the replay sends two streams, as the real world would: what each aircraft **claims** (which an attacker can change) and what the Range Station **measures** (always from the aircraft's true position, plus 150 m of noise, with 2% of replies lost). A ghost has no real transmitter, so it gets no measurement at all.
+For every time step the replay sends two streams, as the real world would: what each aircraft **claims** (which an attacker can change) and what the Range Station **measures** (simulated from the aircraft's recorded position before any attack, plus 150 m of noise, with 2% of replies lost). A ghost is assumed to have nothing that can answer, so it gets no measurement at all.
 
 ## How detection works
 
@@ -47,6 +47,10 @@ An aircraft is `VERIFIED` once three measurements in a row agree with its claims
 
 ## Results
 
+The range measurements are simulated in every test, so honest aircraft agree with them almost by design. These results check the detection logic. They do not validate it against an operational ranging system.
+
+### Synthetic position reports, simulated range measurements
+
 30 minutes of synthetic traffic around Toronto Pearson (97 aircraft, about 35 at a time), 10 random seeds per scenario. Each seed changes which aircraft is attacked, where ghosts appear and the range noise.
 
 | Scenario | What is injected | Caught | False alarms | Median time to detect |
@@ -59,16 +63,24 @@ An aircraft is `VERIFIED` once three measurements in a row agree with its claims
 
 The same holds with irregular 10-second reports (closer to real OpenSky data): all ghosts and jumps caught, zero false alarms, jumps detected in a median of 5 s.
 
-### Real traffic
+### Real position reports, simulated range measurements
 
-First live recording: 10 minutes of OpenSky traffic around Toronto Pearson on 2 January 2027 (961 position reports, one run per scenario). The positions are real; the range measurements are still simulated from them.
+Two recordings of real position reports around Toronto Pearson, made with OpenSky on 2 January 2027. The range measurements and the attacks are simulated. Each scenario was run once per recording.
 
-| Scenario | Caught | False alarms | Time to detect |
-|---|---|---|---|
-| normal | - | 0 | - |
-| mixed (1 ghost + 1 jump) | 2/2 | 0 | ghost 174 s, jump 4 s |
+| | Recording 1 | Recording 2 |
+|---|---|---|
+| Length | 10 minutes | 30 minutes |
+| Real position reports | 961 | 2,262 |
+| Simulated range measurements | 936 | 2,218 |
+| False alarms, normal scenario | 0 | 0 |
+| False alarms, mixed scenario | 0 | 0 |
+| Attacks caught, mixed scenario (1 ghost + 1 jump) | 2/2 | 2/2 |
+| Time to detect the ghost | 174 s | 22 s |
+| Time to detect the jump | 4 s | 6 s |
 
-The ghost took longer than the usual 20 s most likely because the recording opens with about 6 minutes of sparse, old positions that OpenSky still returned for some aircraft. The replay only sends ghost reports at recorded times, so the detector had little to work with until regular traffic began. A synthetic recording with a similar sparse start showed the same delay (138 s, against 20 s without it).
+**Why the ghost took 174 s in recording 1:** most likely because it opens with about 6 minutes of sparse, old positions that OpenSky still returned for some aircraft. The replay only sends ghost reports at recorded times, so the detector had little to work with until regular traffic began. In recording 2, 18 old position reports were removed from the start before the replay.
+
+**Drift** has only been tested on synthetic position reports. Recording 2 had no aircraft suitable for the attack.
 
 ### Known miss
 
