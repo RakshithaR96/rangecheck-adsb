@@ -41,12 +41,14 @@ public final class BlackPicket {
                                                       // (so a few missed replies in a row are tolerated)
     static final double PAIR_WINDOW_S = 1.0;          // claim and measurement must be this close in time
     static final double STALE_AFTER_S = 60;           // drop tracks not heard from for this long
+    static final double MAX_AHEAD_S = 60;             // reject claims dated further ahead of the clock than this
 
     private final double rangeStationLat, rangeStationLon, rangeStationAltM, coverageM;
     private final Map<String, Track> tracks = new HashMap<>();
     private final Deque<Map<String, Object>> recentAlerts = new ArrayDeque<>();
     private final PrintWriter alertLog;
-    private double clock = Double.NaN;  // latest simulation time seen
+    private double clock = Double.NaN;  // current simulation time, see advanceClock
+    private boolean rangeHeard;         // has the Range Station given us a time in this run?
     private long claimsIn, rangesIn, rejected;
 
     public BlackPicket(double lat, double lon, double altM, double coverageM, Path alertLogFile) throws IOException {
@@ -62,7 +64,13 @@ public final class BlackPicket {
 
     public void onClaim(AdsbReport c) {
         claimsIn++;
-        advanceClock(c.t());
+        // A claim can carry any time the sender likes, so don't believe one from far in the future.
+        // After a real gap in traffic, the next range measurement moves the clock on.
+        if (c.t() - clock > MAX_AHEAD_S) { // false while clock is still NaN
+            rejected++;
+            return;
+        }
+        if (!rangeHeard) advanceClock(c.t()); // claims set the time only until a range arrives
         Track tr = tracks.computeIfAbsent(c.icao(), k -> new Track(k, c.t()));
         if (!Double.isNaN(tr.t) && c.t() < tr.t) return; // out-of-order duplicate; ignore
 
@@ -94,6 +102,8 @@ public final class BlackPicket {
 
     public void onRange(RangeMeasurement m) {
         rangesIn++;
+        if (!rangeHeard) clock = Double.NaN; // the first range replaces any time set by claims
+        rangeHeard = true;
         advanceClock(m.t());
         Track tr = tracks.get(m.icao());
         if (tr == null) return; // measurement for an aircraft we haven't heard claim anything yet
@@ -173,13 +183,17 @@ public final class BlackPicket {
         alertLog.println(Json.write(a));
     }
 
+    /**
+     * Move the clock forward and drop old tracks. Once the Range Station has been heard, only its
+     * measurements do this: they are independent evidence, while a claim can be spoofed.
+     */
     private void advanceClock(double t) {
         if (Double.isNaN(clock) || t > clock) clock = t;
-        // Drop tracks we haven't heard from in a while
+        // Drop tracks we haven't heard from in a while (or that are dated far in the future)
         Iterator<Track> it = tracks.values().iterator();
         while (it.hasNext()) {
             Track tr = it.next();
-            if (!Double.isNaN(tr.t) && clock - tr.t > STALE_AFTER_S) it.remove();
+            if (!Double.isNaN(tr.t) && Math.abs(clock - tr.t) > STALE_AFTER_S) it.remove();
         }
     }
 
@@ -197,6 +211,7 @@ public final class BlackPicket {
         tracks.clear();
         recentAlerts.clear();
         clock = Double.NaN;
+        rangeHeard = false;
         claimsIn = rangesIn = rejected = 0;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("event", "reset");

@@ -4,7 +4,7 @@ Date: 2027-01-02 (records a decision made during Phase 1)
 
 ## Status
 
-Accepted
+Accepted. The weakness with future times described below is addressed by [ADR 5](0005-range-station-sets-the-clock.md).
 
 ## Context
 

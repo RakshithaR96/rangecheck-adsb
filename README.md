@@ -43,7 +43,7 @@ Black Picket keeps one track per aircraft and runs three checks:
 | Range reply | Does anything answer our interrogations? | `NO_RANGE_REPLY` (ghost) | no reply for 20 s and 5 claims in a row |
 | Range match | Does the measured slant range fit the claimed position? | `RANGE_MISMATCH` | median of last 3 residuals above 1 km |
 
-An aircraft is `VERIFIED` once three measurements in a row agree with its claims, and goes back to `VERIFIED` (with a `RECOVERED` alert) when a spoof stops. Detection runs on recording time, not wall-clock time, so a 10x replay gives the same results as a 1x replay.
+An aircraft is `VERIFIED` once three measurements in a row agree with its claims, and goes back to `VERIFIED` (with a `RECOVERED` alert) when a spoof stops. Detection runs on recording time, not wall-clock time, so a 10x replay gives the same results as a 1x replay. Claims dated more than 60 s ahead of the clock are rejected, and only Range Station measurements move the clock once one has been heard, so a spoofed time cannot make the detector forget other aircraft.
 
 ## Results
 

@@ -152,4 +152,48 @@ class BlackPicketTest {
         assertEquals(2.0, BlackPicket.median(List.of(3.0, 1.0, 2.0)), 0);
         assertEquals(2.5, BlackPicket.median(List.of(4.0, 1.0, 2.0, 3.0)), 0);
     }
+
+    // ------------------------------------------- claims with a time far in the future
+
+    /** A claim from another aircraft, aheadS seconds later than step i. */
+    private void claimFromTheFuture(String icao, int i, double aheadS) {
+        picket.onClaim(new AdsbReport(icao, "BAD1", T0 + i * STEP + aheadS, 44.0, -79.0, 9_000, 200, 90, false));
+    }
+
+    private int trackCount() { return picket.tracksView().size(); }
+
+    private long rejected() { return ((Number) picket.summary().get("rejected_lines")).longValue(); }
+
+    @Test
+    void oneFarFutureClaimDoesNotHideAGhost() {
+        claim(0, truePos(0));
+        claimFromTheFuture("bad001", 0, 1_000_000);
+        for (int i = 1; i < 8; i++) claim(i, truePos(i)); // never a range reply: a ghost
+        assertEquals("UNVERIFIED", status());
+        assertEquals(1, rejected());
+    }
+
+    @Test
+    void claimsCannotWalkTheClockForwardInSmallSteps() {
+        for (int i = 0; i < 4; i++) { claim(i, truePos(i)); range(i, truePos(i)); }
+        for (int k = 1; k <= 5; k++) claimFromTheFuture("bad001", 3, 59 * k);
+        assertEquals("VERIFIED", status()); // the real aircraft was not dropped
+        assertEquals(4, rejected());        // only the first one is within the limit
+    }
+
+    @Test
+    void aBadFirstClaimIsCorrectedByTheFirstRange() {
+        claimFromTheFuture("bad001", 0, 1_000_000);
+        for (int i = 0; i < 5; i++) { claim(i, truePos(i)); range(i, truePos(i)); }
+        assertEquals("VERIFIED", status());
+        assertEquals(1, trackCount()); // the bad track is gone
+    }
+
+    @Test
+    void detectionRecoversAfterARealGapInTraffic() {
+        for (int i = 0; i < 4; i++) { claim(i, truePos(i)); range(i, truePos(i)); }
+        for (int i = 100; i < 105; i++) { claim(i, truePos(i)); range(i, truePos(i)); } // about 8 minutes later
+        assertEquals("VERIFIED", status());
+        assertEquals(1, rejected()); // one claim is lost; the next range confirms the new time
+    }
 }
