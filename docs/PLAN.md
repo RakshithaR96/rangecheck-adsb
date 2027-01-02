@@ -1,6 +1,6 @@
 # RangeCheck: project plan
 
-**Goal:** a public portfolio project for the Canadian aerospace and defence market that detects ADS-B spoofing by cross-checking each aircraft's claimed position against an independent DME-style range measurement.
+**Goal:** a public portfolio project for the Canadian aerospace and defence market that detects ADS-B spoofing by cross-checking each aircraft's claimed position against an independent range measurement.
 
 **Rule for every phase:** it ends with working, tested code on `main`, an updated README, a Medium article (what was built, what was learned, what the next phase is) and a LinkedIn post linking to it.
 
@@ -9,10 +9,10 @@
 | Phase | Name | Main output | Estimate (part-time) |
 |---|---|---|---|
 | 0 (done) | Foundation | Repo, plan, README, architecture | 2-3 days |
-| 1 | Core detection | Java ground station + replay + attacks + scoring (CLI) | 2-3 weeks |
+| 1 | Core detection | Black Picket (Java detector) + replay + attacks + scoring (CLI) | 2-3 weeks |
 | 2 | Dashboard | Web map with live alerts and scenario buttons | 1-2 weeks |
 | 3 | Production-ready | Docker, CI, AWS with OpenTofu + Ansible, monitoring, outage tests | 3-4 weeks |
-| 4 | AI + multi-station | ML detector, second DME station, comparison | 3-4 weeks |
+| 4 | AI + multiple Range Stations | ML detector, second Range Station, comparison | 3-4 weeks |
 | 5 | Showcase | Demo video, final article, resume and LinkedIn update | 1 week |
 
 ---
@@ -26,16 +26,16 @@
 **Done when:** repo is public, README explains the problem in plain words, plan is committed.
 
 **Medium:** "Why I'm building an ADS-B spoofing detector: aircraft broadcast their position with no authentication". Next: Phase 1.
-**LinkedIn:** short announcement: the problem, the DME idea, link to the repo and the article.
+**LinkedIn:** short announcement: the problem, the independent range measurement idea, link to the repo and the article.
 
 ## Phase 1: Core detection (local)
 
 **What:**
 - Recorder: real ADS-B traffic around Toronto Pearson from the OpenSky Network (non-commercial licence).
 - Synthetic sample recording so anyone can run it without an account.
-- Java ground station (core Java, no frameworks): tracks per aircraft, three checks:
+- Black Picket, the Java detector (core Java, no frameworks): tracks per aircraft, three checks:
   1. kinematics (impossible speed),
-  2. range reply (ghosts don't answer DME interrogations),
+  2. range reply (ghosts don't answer range interrogations),
   3. range match (claimed position vs measured slant range).
 - Replay tool with attacks: ghost aircraft, position jump, slow drift.
 - Scoring report: caught, missed, time to detect, false alarms.
@@ -46,14 +46,14 @@
 
 **Done when:** `rc.py demo` shows ghosts and jumps caught with zero false alarms on normal traffic across several random seeds; the drift attack is documented as a known miss.
 
-**Medium:** "Catching fake aircraft with one ground station: what worked, and the attack it can't see". Next: Phase 2.
+**Medium:** "Catching fake aircraft with one Range Station: what worked, and the attack it can't see". Next: Phase 2.
 **LinkedIn:** a results table (caught / missed / false alarms) and one lesson learned.
 
 ## Phase 2: Dashboard
 
-**What:** FastAPI backend + HTML/JavaScript + Leaflet map. Aircraft coloured by status (verified, unverified, suspect), DME station with range rings, live alert list, scenario buttons, report view.
+**What:** FastAPI backend + HTML/JavaScript + Leaflet map. Aircraft coloured by status (verified, unverified, suspect), Range Station with range rings, live alert list, scenario buttons, report view.
 
-**How:** the dashboard calls the same functions as the CLI; the Java station stays the single source of truth.
+**How:** the dashboard calls the same functions as the CLI; Black Picket stays the single source of truth.
 
 **Done when:** one click runs a scenario and the spoofed aircraft turns red on the map; screenshots and a short GIF are in the README.
 
@@ -63,11 +63,11 @@
 ## Phase 3: Production-ready
 
 **What:**
-- Docker images + `docker compose` (station, dashboard, database, monitoring): one-command start.
+- Docker images + `docker compose` (Black Picket, dashboard, database, monitoring): one-command start.
 - GitHub Actions: build, tests, lint, `tofu validate`, `ansible-playbook --syntax-check` on every push.
 - PostgreSQL + PostGIS for tracks and alerts; Prometheus + Grafana for metrics.
 - AWS deployment: OpenTofu creates the network and a Linux EC2 instance; Ansible installs and configures everything; Nginx + Let's Encrypt for HTTPS.
-- Outage scenarios: traffic surge, station crash and auto-restart, slow database.
+- Outage scenarios: traffic surge, Black Picket crash and auto-restart, slow database.
 
 **How:** AWS only for the basics (EC2, VPC, security groups, optionally S3). Everything else is open source and portable:
 
@@ -85,10 +85,10 @@
 **Medium:** "From laptop to cloud with open-source tools: OpenTofu, Ansible and Docker". Next: Phase 4.
 **LinkedIn:** architecture diagram + the live demo link.
 
-## Phase 4: AI + multi-station
+## Phase 4: AI + multiple Range Stations
 
 **What:**
-- Second (and third) simulated DME station: with two ranges the drift attack becomes visible.
+- Second (and third) simulated Range Station: with two ranges the drift attack becomes visible.
 - ML anomaly detector (scikit-learn, e.g. Isolation Forest) trained on normal traffic features.
 - Side-by-side scoring: rules vs ML vs combined, on the same scenarios and seeds.
 - More attacks: slow drift, flooding, replayed tracks.

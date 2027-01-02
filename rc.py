@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """rc - the RangeCheck command-line console.
 
-  python rc.py build                        compile the Java ground station
-  python rc.py station                      run the ground station (keep this terminal open)
+  python rc.py build                        compile Black Picket (the Java detector)
+  python rc.py picket                       run Black Picket (keep this terminal open)
   python rc.py sample                       create data/sample_yyz.jsonl (synthetic, for development)
   python rc.py record --minutes 60          record real ADS-B around Toronto Pearson from OpenSky
   python rc.py replay jump --speed 10       replay a recording with an attack scenario
@@ -34,13 +34,13 @@ import sample    # noqa: E402
 JAR = ROOT / "build" / "rangecheck.jar"
 RUN = ROOT / "run"
 DEFAULT_RECORDING = ROOT / "data" / "sample_yyz.jsonl"
-STATION_URL = os.environ.get("RC_STATION_URL", "http://127.0.0.1:8090")
+PICKET_URL = os.environ.get("RC_PICKET_URL", "http://127.0.0.1:8090")
 
 
-def station_position() -> tuple[float, float, float]:
-    """Ask the running station where its DME is, so replay and station always agree."""
-    with urllib.request.urlopen(f"{STATION_URL}/summary", timeout=3) as r:
-        st = json.loads(r.read())["station"]
+def range_station_position() -> tuple[float, float, float]:
+    """Ask Black Picket where the Range Station is, so replay and detector always agree."""
+    with urllib.request.urlopen(f"{PICKET_URL}/summary", timeout=3) as r:
+        st = json.loads(r.read())["range_station"]
     return st["lat"], st["lon"], st["alt_m"], st["coverage_m"]
 
 
@@ -50,14 +50,14 @@ def cmd_build(_=None) -> None:
     classes = ROOT / "build" / "classes"
     shutil.rmtree(classes, ignore_errors=True)
     classes.mkdir(parents=True)
-    src = [str(p) for p in (ROOT / "station" / "src" / "main" / "java").rglob("*.java")]
+    src = [str(p) for p in (ROOT / "black-picket" / "src" / "main" / "java").rglob("*.java")]
     subprocess.run(["javac", "--release", "17", "-d", str(classes), *src], check=True)
     subprocess.run(["jar", "--create", "--file", str(JAR), "--main-class", "com.rangecheck.Main",
                     "-C", str(classes), "."], check=True)
     print(f"built {JAR.relative_to(ROOT)}")
 
 
-def cmd_station(_=None) -> None:
+def cmd_picket(_=None) -> None:
     cmd_build()
     RUN.mkdir(exist_ok=True)
     env = dict(os.environ, RC_ALERT_LOG=str(RUN / "alerts.jsonl"))
@@ -83,9 +83,9 @@ def _replay(scenario: str, recording: Path, speed: float, quiet: bool = False, s
     if not recording.exists():
         sys.exit(f"{recording} not found. Run 'python rc.py sample' or 'python rc.py record' first.")
     try:
-        lat, lon, alt, cov = station_position()
+        lat, lon, alt, cov = range_station_position()
     except Exception:
-        sys.exit(f"Ground station not reachable at {STATION_URL}. Start it with 'python rc.py station'.")
+        sys.exit(f"Black Picket not reachable at {PICKET_URL}. Start it with 'python rc.py picket'.")
 
     def progress(p):
         if not quiet and not p.get("done"):
@@ -93,7 +93,7 @@ def _replay(scenario: str, recording: Path, speed: float, quiet: bool = False, s
 
     if not quiet:
         print(f"Scenario '{scenario}': {replay.SCENARIOS[scenario]}")
-    return replay.run(STATION_URL, str(recording), scenario, (lat, lon, alt), speed=speed,
+    return replay.run(PICKET_URL, str(recording), scenario, (lat, lon, alt), speed=speed,
                       coverage_m=cov, run_dir=str(RUN), progress=progress, seed=seed)
 
 
@@ -113,7 +113,7 @@ def cmd_report(args) -> None:
 
 
 def cmd_demo(args) -> None:
-    """Every scenario, over N seeds (different attack victims, positions and DME noise)."""
+    """Every scenario, over N seeds (different attack victims, positions and range noise)."""
     seeds = range(42, 42 + args.seeds)
     print(f"{args.seeds} seed(s) per scenario\n")
     print(f"{'scenario':10s} {'caught':>9s} {'false alarms':>13s} {'median detect':>14s}")
@@ -136,7 +136,7 @@ def main() -> None:
                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("build").set_defaults(fn=cmd_build)
-    sub.add_parser("station").set_defaults(fn=cmd_station)
+    sub.add_parser("picket").set_defaults(fn=cmd_picket)
 
     s = sub.add_parser("sample")
     s.add_argument("--minutes", type=float, default=30)

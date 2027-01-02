@@ -5,9 +5,9 @@
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>com.rangecheck</groupId>
-  <artifactId>rangecheck-station</artifactId>
+  <artifactId>black-picket</artifactId>
   <version>0.1.0</version>
-  <name>RangeCheck ground station</name>
+  <name>RangeCheck Black Picket</name>
 
   <properties>
     <maven.compiler.release>17</maven.compiler.release>

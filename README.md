@@ -1,6 +1,6 @@
 # RangeCheck ADS-B
 
-Detecting ADS-B spoofing by cross-checking each aircraft's claimed position against an independent DME-style range measurement.
+Detecting ADS-B spoofing by cross-checking each aircraft's claimed position against an independent range measurement.
 
 > Status: **Phase 1, core detection.** See [docs/PLAN.md](docs/PLAN.md) for the phase-by-phase plan.
 
@@ -10,7 +10,10 @@ Aircraft broadcast their position over ADS-B with no encryption and no authentic
 
 ## The idea
 
-A DME ground station measures how far an aircraft really is, by timing a radio reply. An attacker can fake a broadcast, but faking a timed reply to an independent station is much harder. RangeCheck compares the two.
+An independent range measurement shows how far away an aircraft really is, by timing a radio reply. An attacker can fake a broadcast, but faking a timed reply is much harder. RangeCheck compares the two, using two components:
+
+- **Range Station:** the source of the independent range measurement. It is simulated by the replay tool.
+- **Black Picket:** the Java detector. It checks every ADS-B claim against the measured ranges and raises alerts.
 
 ## Architecture
 
@@ -19,20 +22,20 @@ flowchart LR
     OS[(OpenSky Network<br/>real ADS-B traffic)] --> REC[Recorder<br/>Python]
     REC --> FILE[(Recording<br/>JSON lines)]
     FILE --> REP[Replay + attack injector<br/>Python]
-    REP -- "ADS-B claims<br/>(may be spoofed)" --> GS
-    REP -- "DME ranges<br/>(from true positions)" --> GS
-    subgraph GS[Ground station - Java]
+    REP -- "ADS-B claims<br/>(may be spoofed)" --> BP
+    REP -- "Range Station measurements<br/>(from true positions)" --> BP
+    subgraph BP[Black Picket - Java]
         K[Kinematics check] --> R[Range reply check] --> M[Range match check]
     end
-    GS --> AL[(Alert log)]
+    BP --> AL[(Alert log)]
     AL --> SC[Scoring report<br/>Python]
 ```
 
-For every time step the replay sends two streams, as the real world would: what each aircraft **claims** (which an attacker can change) and what the station **measures** (always from the aircraft's true position, plus 150 m of noise, with 2% of replies lost). A ghost has no real transmitter, so it gets no measurement at all.
+For every time step the replay sends two streams, as the real world would: what each aircraft **claims** (which an attacker can change) and what the Range Station **measures** (always from the aircraft's true position, plus 150 m of noise, with 2% of replies lost). A ghost has no real transmitter, so it gets no measurement at all.
 
 ## How detection works
 
-The Java ground station keeps one track per aircraft and runs three checks:
+Black Picket keeps one track per aircraft and runs three checks:
 
 | Check | Question | Flags | Threshold |
 |---|---|---|---|
@@ -44,7 +47,7 @@ An aircraft is `VERIFIED` once three measurements in a row agree with its claims
 
 ## Results
 
-30 minutes of synthetic traffic around Toronto Pearson (97 aircraft, about 35 at a time), 10 random seeds per scenario. Each seed changes which aircraft is attacked, where ghosts appear and the DME noise.
+30 minutes of synthetic traffic around Toronto Pearson (97 aircraft, about 35 at a time), 10 random seeds per scenario. Each seed changes which aircraft is attacked, where ghosts appear and the range noise.
 
 | Scenario | What is injected | Caught | False alarms | Median time to detect |
 |---|---|---|---|---|
@@ -56,7 +59,7 @@ An aircraft is `VERIFIED` once three measurements in a row agree with its claims
 
 The same holds with irregular 10-second reports (closer to real OpenSky data): all ghosts and jumps caught, zero false alarms, jumps detected in a median of 5 s.
 
-**The drift attack is missed on purpose.** It keeps the aircraft's distance from the station exactly right and moves slowly enough to look physically possible, so one DME cannot see it. Phase 4 adds a second station, which can.
+**The drift attack is missed on purpose.** It keeps the aircraft's distance from the Range Station exactly right and moves slowly enough to look physically possible, so one Range Station cannot see it. Phase 4 adds a second Range Station, which can.
 
 ## Quick start
 
@@ -64,7 +67,7 @@ Needs JDK 17+ and Python 3.9+. No other dependencies to run.
 
 ```bash
 python rc.py sample            # create data/sample_yyz.jsonl (synthetic, deterministic)
-python rc.py station           # terminal 1: build and run the Java ground station
+python rc.py picket            # terminal 1: build and run Black Picket, the Java detector
 python rc.py replay mixed      # terminal 2: replay at 10x with one ghost and one jump, then score it
 python rc.py demo --seeds 10   # every scenario over 10 seeds (takes about a minute)
 ```
@@ -83,14 +86,14 @@ Anonymous OpenSky access works with lower limits. For more, create an API client
 ## Tests
 
 ```bash
-cd station && mvn test           # JUnit 5: geometry, message parsing, all three checks, the drift limitation
+cd black-picket && mvn test      # JUnit 5: geometry, message parsing, all three checks, the drift limitation
 python -m pytest tests           # pytest: geometry, attack planning, report scoring
 ```
 
 ## Project layout
 
 ```
-station/       Java ground station (Maven project; rc.py builds it with plain javac)
+black-picket/  Black Picket, the Java detector (Maven project; rc.py builds it with plain javac)
 tools/         recorder, sample generator, replay + attacks, report
 tests/         Python tests
 rc.py          command-line console

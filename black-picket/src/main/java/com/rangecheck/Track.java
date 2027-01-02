@@ -3,7 +3,7 @@ package com.rangecheck;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/** Everything the ground station knows about one aircraft (keyed by ICAO address). */
+/** Everything Black Picket knows about one aircraft (keyed by ICAO address). */
 public final class Track {
 
     public enum Status {

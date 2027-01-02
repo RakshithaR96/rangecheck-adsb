@@ -4,7 +4,7 @@ package com.rangecheck;
  * Wire formats (one message per line, comma-separated, no JSON library needed).
  *
  *   ADS-B position claim:   icao,callsign,t,lat,lon,alt_m,ground_speed_mps,track_deg,on_ground
- *   DME range measurement:  icao,t,range_m
+ *   Range measurement:      icao,t,range_m
  *
  * t is the simulation time in epoch seconds (from the recording), not wall-clock time,
  * so a replay at 10x speed gives exactly the same results as one at 1x.
@@ -30,7 +30,7 @@ public final class Messages {
         }
     }
 
-    /** What the ground station MEASURED by timing a reply. Hard to fake. */
+    /** What the Range Station MEASURED by timing a reply. Hard to fake. */
     public record RangeMeasurement(String icao, double t, double rangeM) {
 
         public static RangeMeasurement parse(String line) {

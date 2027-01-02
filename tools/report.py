@@ -1,4 +1,4 @@
-"""Score the detector: compare the station's alerts with what was actually injected.
+"""Score the detector: compare Black Picket's alerts with what was actually injected.
 
 For each attack:  CAUGHT (with time-to-detect) or MISSED.
 Any other warning is a FALSE ALARM.
@@ -68,9 +68,9 @@ def markdown(s: dict) -> str:
                 out.append(f"| {r['kind']} | {r['callsign']} ({r['icao']}) | MISSED | - | - |")
         out.append("")
     if any(r["kind"] == "drift" and not r["caught"] for r in s["results"]):
-        out += ["> The drift attack keeps the aircraft's distance from the station unchanged and moves "
-                "slowly enough to look physically possible, so a single DME cannot see it. "
-                "This is the known limit of v1; v3 adds more evidence (multiple stations, ML).", ""]
+        out += ["> The drift attack keeps the aircraft's distance from the Range Station unchanged and moves "
+                "slowly enough to look physically possible, so a single Range Station cannot see it. "
+                "This is the known limit of v1; v3 adds more evidence (multiple Range Stations, ML).", ""]
     if s["false_alarms"]:
         out += ["## False alarms", ""]
         for x in s["false_alarms"][:20]:
