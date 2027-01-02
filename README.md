@@ -98,6 +98,7 @@ tools/         recorder, sample generator, replay + attacks, report
 tests/         Python tests
 rc.py          command-line console
 docs/PLAN.md   phase-by-phase plan
+docs/adr/      architecture decision records: why key choices were made
 ```
 
 ## Data
